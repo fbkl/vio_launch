@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Terminal preview of one VIO unit's camera, rendered ON the pi that owns it.
+
+  squint turns the image into coloured characters where the camera is, and puts
+  ~12 kB of escape codes on the wire instead of 307 kB of pixels. This launch is
+  only the RENDERER. The thing with a screen is:
+
+      rosrun squint squint_view _ns:=/<camera>/squint
+
+  Node lands at /<camera>/squint, so the topics are /<camera>/squint/ansi and
+  /<camera>/squint/size, matching how rovio and the camera manager are namespaced.
+
+  NOTE squint has to be installed in the workspace machines.xml points at for
+  that pi (pervio_ws), not only in the docker workspace.
+-->
+<launch>
+	<arg name="camera"	default="radius"/>
+	<arg name="machine"	default=""/>
+	<arg name="image"	default="cam0/image_raw"	doc="relative to the camera namespace"/>
+
+	<arg name="rate"	default="10.0"	doc="renders per second; this is a preview, not a stream"/>
+	<arg name="cols"	default="60"	doc="ALLOWANCE, not size: the render fits inside it keeping the camera's shape"/>
+	<arg name="rows"	default="20"/>
+	<arg name="palette"	default="256"	doc="256 or truecolor; 256 is smaller on the wire AND faster"/>
+	<arg name="quantize"	default="0"/>
+	<arg name="autosize"	default="false"	doc="let the viewer's tmux pane dictate the allowance"/>
+
+	<include file="$(find vio_launch)/launch/includes/machines.xml"/>
+
+	<group ns="$(arg camera)">
+		<!-- Private params set as a namespace, so the node tag does not have to
+		     be written out twice just because roslaunch cannot take machine="". -->
+		<group ns="squint">
+			<param name="rate"	value="$(arg rate)"/>
+			<param name="cols"	value="$(arg cols)"/>
+			<param name="rows"	value="$(arg rows)"/>
+			<param name="palette"	value="$(arg palette)"/>
+			<param name="quantize"	value="$(arg quantize)"/>
+			<param name="autosize"	value="$(arg autosize)"/>
+		</group>
+
+		<node pkg="squint" type="squint_node" name="squint" output="screen"
+		      machine="$(arg machine)" if="$(eval arg('machine') != '')">
+			<remap from="image" to="$(arg image)"/>
+		</node>
+		<node pkg="squint" type="squint_node" name="squint" output="screen"
+		      if="$(eval arg('machine') == '')">
+			<remap from="image" to="$(arg image)"/>
+		</node>
+	</group>
+</launch>
